@@ -281,6 +281,25 @@ func TestJQRunFunction_SpMode_true(t *testing.T) {
 			ExpInterState: nil,
 			Error:         nil,
 		},
+		{
+			Scenario:  "large_integer_passthrough",
+			JQCommand: `{ unstructId: .unstruct_event_com_snowplowanalytics_snowplow_add_to_cart_1.id, contextId: .contexts_com_acme_big_ids_1[0].id }`,
+			InputMsg: &models.Message{
+				Data:         transform.SnowplowTsvLargeInt,
+				PartitionKey: "some-key",
+			},
+			InputInterState: nil,
+			Expected: map[string]*models.Message{
+				"success": {
+					Data:         []byte(`{"contextId":3557484594999590728,"unstructId":3557484594999590728}`),
+					PartitionKey: "some-key",
+				},
+				"filtered": nil,
+				"failed":   nil,
+			},
+			ExpInterState: nil,
+			Error:         nil,
+		},
 	}
 
 	for _, tt := range testCases {

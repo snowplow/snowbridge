@@ -12,6 +12,7 @@
 package engine
 
 import (
+	stdjson "encoding/json"
 	"fmt"
 	"os"
 	"sort"
@@ -526,7 +527,35 @@ func parseAsTSV(interState any, message *models.Message) (map[string]any, error)
 		return nil, err
 	}
 
+	convertJSONNumbers(spMap)
 	return spMap, nil
+}
+
+// convertJSONNumbers replaces, in place, every json.Number in the map with its
+// float64 value, walking nested maps and arrays. The analytics SDK returns
+// numbers in self-describing data as json.Number, which goja does not treat as
+// a number, so JS transforms would otherwise not see them as numbers.
+// Integers above 2^53 are rounded, as JS numbers are doubles.
+func convertJSONNumbers(v any) any {
+	switch t := v.(type) {
+	case stdjson.Number:
+		// Float64 rounds every value within float64's range, including
+		// integers above 2^53. It fails only beyond that range (about
+		// ±1.8e308, e.g. 1e400); such a value stays a json.Number.
+		if f, err := t.Float64(); err == nil {
+			return f
+		}
+		return t
+	case map[string]any:
+		for k, val := range t {
+			t[k] = convertJSONNumbers(val)
+		}
+	case []any:
+		for i, val := range t {
+			t[i] = convertJSONNumbers(val)
+		}
+	}
+	return v
 }
 
 // validateJSEngineOut validates the value returned by the js engine.

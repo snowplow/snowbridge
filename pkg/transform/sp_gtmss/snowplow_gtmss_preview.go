@@ -123,15 +123,9 @@ func gtmssPreviewTransformation(ctx, property, headerKey string, expiry time.Dur
 }
 
 func extractHeaderValue(parsedEvent analytics.ParsedEvent, ctx, prop string) (*string, error) {
-	values, err := parsedEvent.GetContextValue(ctx, prop)
+	headerVals, err := parsedEvent.GetContextValue(ctx, prop)
 	if err != nil {
 		return nil, err
-	}
-
-	headerVals, ok := values.([]any)
-	if !ok {
-		// this is generally not expected to happen
-		return nil, errors.New("invalid return type encountered")
 	}
 
 	if len(headerVals) > 0 {

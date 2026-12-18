@@ -14,7 +14,6 @@ package filter
 import (
 	"fmt"
 	"regexp"
-	"strings"
 
 	"github.com/pkg/errors"
 	"github.com/snowplow/snowbridge/v6/config"
@@ -101,13 +100,11 @@ func makeUnstructValueGetter(eventName string, versionRegex *regexp.Regexp, path
 		}
 
 		valueFound, err := parsedEvent.GetUnstructEventValue(path...)
-		// We don't return an error for empty field since this just means the value is nil.
-		if err != nil && err.Error() != analytics.EmptyFieldErr && !strings.Contains(err.Error(), "not found") {
-			// This last clause exists because of this: https://github.com/snowplow/snowplow-golang-analytics-sdk/issues/37
-			// TODO: Fix that and remove it as soon as possible.
+		if err != nil {
 			return nil, err
 		}
 
+		// A missing path and a JSON null both mean there is no value.
 		if valueFound == nil {
 			return nil, nil
 		}

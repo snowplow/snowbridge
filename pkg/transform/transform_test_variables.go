@@ -12,6 +12,8 @@
 package transform
 
 import (
+	"bytes"
+
 	"github.com/snowplow/snowplow-golang-analytics-sdk/analytics"
 
 	"github.com/snowplow/snowbridge/v6/pkg/models"
@@ -25,6 +27,19 @@ var SpTsv1Parsed, _ = analytics.ParseEvent(string(SnowplowTsv1))
 
 // SnowplowJSON1 another test data
 var SnowplowJSON1 = []byte(`{"app_id":"test-data1","collector_tstamp":"2019-05-10T14:40:35.972Z","contexts_com_acme_just_ints_1":[{"integerField":0},{"integerField":1},{"integerField":2}],"contexts_nl_basjes_yauaa_context_1":[{"agentClass":"Special","agentName":"python-requests","agentNameVersion":"python-requests 2.21.0","agentNameVersionMajor":"python-requests 2","agentVersion":"2.21.0","agentVersionMajor":"2","deviceBrand":"Unknown","deviceClass":"Unknown","deviceName":"Unknown","layoutEngineClass":"Unknown","layoutEngineName":"Unknown","layoutEngineVersion":"??","layoutEngineVersionMajor":"??","operatingSystemClass":"Unknown","operatingSystemName":"Unknown","operatingSystemVersion":"??"}],"contexts_com_snowplowanalytics_snowplow_client_session_1":[{"firstEventTimestamp":"2024-10-28T15:27:47.100Z"}],"derived_tstamp":"2019-05-10T14:40:35.972Z","dvce_created_tstamp":"2019-05-10T14:40:35.551Z","dvce_sent_tstamp":"2019-05-10T14:40:35Z","etl_tstamp":"2019-05-10T14:40:37.436Z","event":"unstruct","event_format":"jsonschema","event_id":"e9234345-f042-46ad-b1aa-424464066a33","event_name":"add_to_cart","event_vendor":"com.snowplowanalytics.snowplow","event_version":"1-0-0","network_userid":"d26822f5-52cc-4292-8f77-14ef6b7a27e2","platform":"pc","unstruct_event_com_snowplowanalytics_snowplow_add_to_cart_1":{"currency":"GBP","quantity":2,"sku":"item41","unitPrice":32.4},"user_id":"user\u003cbuilt-in function input\u003e","user_ipaddress":"18.194.133.57","useragent":"python-requests/2.21.0","v_collector":"ssc-0.15.0-googlepubsub","v_etl":"beam-enrich-0.2.0-common-0.36.0","v_tracker":"py-0.8.2"}`)
+
+// SnowplowTsvLargeInt is SnowplowTsv1 with the integer 3557484594999590728,
+// which a float64 cannot hold exactly, in its unstruct event and in an extra
+// com.acme/big_ids context, alongside the ordinary numbers 5 and 1.5.
+var SnowplowTsvLargeInt = bytes.Replace(
+	bytes.Replace(
+		SnowplowTsv1,
+		[]byte(`{"sku":"item41","quantity":2,"unitPrice":32.4,"currency":"GBP"}`),
+		[]byte(`{"sku":"item41","id":3557484594999590728,"quantity":5,"unitPrice":1.5,"currency":"GBP"}`),
+		1),
+	[]byte(`"data":[{"schema":"iglu:com.acme/justInts/jsonschema/1-0-0"`),
+	[]byte(`"data":[{"schema":"iglu:com.acme/big_ids/jsonschema/1-0-0","data":{"id":3557484594999590728,"count":5,"ratio":1.5}},{"schema":"iglu:com.acme/justInts/jsonschema/1-0-0"`),
+	1)
 
 // SnowplowTsv2 is test data
 var SnowplowTsv2 = []byte(`test-data2	pc	2019-05-10 14:40:32.392	2019-05-10 14:40:31.105	2019-05-10 14:40:30.218	transaction_item	5071169f-3050-473f-b03f-9748319b1ef2			py-0.8.2	ssc-0.15.0-googlepubsub	beam-enrich-0.2.0-common-0.36.0	user<built-in function input>	18.194.133.57				68220ade-307b-4898-8e25-c4c8ac92f1d7																																																		transaction<built-in function input>	item58			35.87	1					python-requests/2.21.0																																										2019-05-10 14:40:30.000			{"schema":"iglu:com.snowplowanalytics.snowplow/contexts/jsonschema/1-0-1","data":[{"schema":"iglu:nl.basjes/yauaa_context/jsonschema/1-0-0","data":{"deviceBrand":"Unknown","deviceName":"Unknown","operatingSystemName":"Unknown","agentVersionMajor":"2","layoutEngineVersionMajor":"??","deviceClass":"Unknown","agentNameVersionMajor":"python-requests 2","operatingSystemClass":"Unknown","layoutEngineName":"Unknown","agentName":"python-requests","agentVersion":"2.21.0","layoutEngineClass":"Unknown","agentNameVersion":"python-requests 2.21.0","operatingSystemVersion":"??","agentClass":"Special","layoutEngineVersion":"??"}}]}		2019-05-10 14:40:31.105	com.snowplowanalytics.snowplow	transaction_item	jsonschema	1-0-0		`)

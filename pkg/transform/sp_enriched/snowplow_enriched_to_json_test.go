@@ -12,6 +12,9 @@
 package transform
 
 import (
+	"bytes"
+	"encoding/json"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -79,4 +82,35 @@ func TestSpEnrichedToJson(t *testing.T) {
 	assert.JSONEq(string(expectedGood.Data), string(transformSuccess2.Data))
 	assert.Equal(transform.SpTsv1Parsed, intermediate2)
 	assert.Nil(failure2)
+}
+
+func TestSpEnrichedToJson_LargeInteger(t *testing.T) {
+	assert := assert.New(t)
+
+	message := models.Message{
+		Data:         transform.SnowplowTsvLargeInt,
+		PartitionKey: "some-key",
+	}
+
+	success, _, failure, _ := SpEnrichedToJSON(&message, nil)
+
+	assert.Nil(failure)
+	if !assert.NotNil(success) {
+		return
+	}
+
+	// Once in the unstruct event, once in the context
+	assert.Equal(2, strings.Count(string(success.Data), "3557484594999590728"))
+
+	var out struct {
+		Unstruct map[string]any   `json:"unstruct_event_com_snowplowanalytics_snowplow_add_to_cart_1"`
+		Context  []map[string]any `json:"contexts_com_acme_big_ids_1"`
+	}
+	decoder := json.NewDecoder(bytes.NewReader(success.Data))
+	decoder.UseNumber()
+	assert.Nil(decoder.Decode(&out))
+	assert.Equal(json.Number("3557484594999590728"), out.Unstruct["id"])
+	if assert.Len(out.Context, 1) {
+		assert.Equal(json.Number("3557484594999590728"), out.Context[0]["id"])
+	}
 }

@@ -1,3 +1,10 @@
+Version 6.3.1 (2026-12-07)
+--------------------------
+Pin GitHub Actions to commit SHAs (#176)
+feat: report HTTP target client errors under stable categories (PDP-3191) (#174)
+Pick up SDK large-integer fix and keep JS transforms on float64 (PDP-3188) (#173)
+docs: show live release version in README badge (#171)
+
 Version 6.3.0 (2026-11-24)
 --------------------------
 Bump Go to 1.26.11

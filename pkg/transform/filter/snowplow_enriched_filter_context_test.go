@@ -12,6 +12,7 @@
 package filter
 
 import (
+	"encoding/json"
 	"fmt"
 	"testing"
 
@@ -36,11 +37,20 @@ func TestMakeContextValueGetter(t *testing.T) {
 	assert.Nil(res2)
 	assert.Nil(err2)
 
+	// If the context exists but the path doesn't, we should return nil, nil.
+	contextGetterWrongPath := makeContextValueGetter("contexts_nl_basjes_yauaa_context_1", []any{"nope"})
+
+	res4, err4 := contextGetterWrongPath(transform.SpTsv3Parsed)
+
+	assert.Nil(res4)
+	assert.Nil(err4)
+
 	contextGetterArray := makeContextValueGetter("contexts_com_acme_just_ints_1", []any{"integerField"})
 
 	res3, err3 := contextGetterArray(transform.SpTsv1Parsed)
 
-	assert.Equal([]any{float64(0), float64(1), float64(2)}, res3)
+	// The analytics SDK returns numbers in self-describing data as json.Number
+	assert.Equal([]any{json.Number("0"), json.Number("1"), json.Number("2")}, res3)
 	assert.Nil(err3)
 }
 

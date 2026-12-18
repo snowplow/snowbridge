@@ -14,6 +14,8 @@ package filter
 import (
 	"fmt"
 	"regexp"
+	"slices"
+	"strings"
 	"testing"
 
 	"github.com/snowplow/snowbridge/v6/pkg/models"
@@ -69,7 +71,19 @@ func TestMakeUnstructValueGetter(t *testing.T) {
 
 	assert.Nil(res5)
 	assert.Nil(err5)
+
+	// test that malformed unstruct_event JSON returns an error
+	malformedEvent := slices.Clone(transform.SpTsv1Parsed)
+	malformedEvent[unstructEventIndex] = `{"schema":"iglu:com.snowplowanalytics.snowplow/unstruct_event/jsonschema/1-0-0","data":{`
+
+	res6, err6 := unstructGetter(malformedEvent)
+
+	assert.Nil(res6)
+	assert.ErrorContains(err6, "not valid JSON")
 }
+
+// unstructEventIndex is the position of the unstruct_event field in an enriched TSV event
+const unstructEventIndex = 58
 
 func TestNewUnstructFilter(t *testing.T) {
 	assert := assert.New(t)
@@ -175,6 +189,26 @@ func TestNewUnstructFilter(t *testing.T) {
 	assert.Equal(transform.SnowplowTsv1, eventNoFieldIn.Data)
 	assert.Nil(eventNoFieldOut)
 	assert.Nil(fail)
+
+	// Malformed unstruct_event JSON fails the message.
+	malformedEvent := slices.Clone(transform.SpTsv1Parsed)
+	malformedEvent[unstructEventIndex] = `{"schema":"iglu:com.snowplowanalytics.snowplow/unstruct_event/jsonschema/1-0-0","data":{`
+	messageWithMalformedUnstruct := models.Message{
+		Data:         []byte(strings.Join(malformedEvent, "\t")),
+		PartitionKey: "some-key",
+	}
+
+	eventFilterFunc, err = NewUnstructFilter("add_to_cart", "", "sku", "^item41$", "keep")
+	if err != nil {
+		fmt.Println(err)
+	}
+
+	eventIn, eventOut, fail, _ = eventFilterFunc(&messageWithMalformedUnstruct, nil)
+
+	assert.Nil(eventIn)
+	assert.Nil(eventOut)
+	assert.NotNil(fail)
+	assert.ErrorContains(fail.GetError(), "not valid JSON")
 }
 
 func BenchmarkUnstructFilter(b *testing.B) {

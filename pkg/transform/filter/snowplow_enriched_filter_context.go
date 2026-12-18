@@ -12,8 +12,6 @@
 package filter
 
 import (
-	"fmt"
-
 	"github.com/pkg/errors"
 	"github.com/snowplow/snowbridge/v6/config"
 	"github.com/snowplow/snowplow-golang-analytics-sdk/analytics"
@@ -84,20 +82,8 @@ func makeContextValueGetter(name string, path []any) valueGetter {
 		if err != nil && err.Error() != analytics.EmptyFieldErr {
 			return nil, err
 		}
-		// bug in analytics sdk requires the type casting below. https://github.com/snowplow/snowplow-golang-analytics-sdk/issues/36
-		// GetContextValue should always return []any but instead it returns an any which always contains type []any
 
-		// if it's nil, return nil - we just didn't find any value.
-		if value == nil {
-			return nil, nil
-		}
-		// otherwise, type assertion.
-		valueFound, ok := value.([]any)
-		if !ok {
-			return nil, errors.New(fmt.Sprintf("Context filter encountered unexpected type in getting value for path %v", path))
-		}
-
-		return valueFound, nil
+		return value, nil
 	}
 }
 

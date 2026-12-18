@@ -876,7 +876,7 @@ receiveLoop:
 	for _, payload := range received {
 		assert.Equal(200, payload.Data.InvalidErrors[0].Count)
 		// Check we get the expected error metadata info in the right places
-		assert.Equal(`Post "http://host.docker.internal:12080/target": context deadline exceeded (Client.Timeout exceeded while awaiting headers)`, payload.Data.InvalidErrors[0].Description)
+		assert.Equal(`Request timed out`, payload.Data.InvalidErrors[0].Description)
 		assert.Equal(`Client failed to complete request`, payload.Data.InvalidErrors[0].Code)
 	}
 

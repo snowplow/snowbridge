@@ -476,8 +476,18 @@ func (ht *HTTPTargetDriver) Write(messages []*models.Message) (*models.TargetWri
 
 	if err != nil {
 		response := response{Body: err.Error(), Status: 0, StringStatus: "Client failed to complete request"}
+		apiErr := &models.ApiError{
+			StatusCode:   response.StringStatus,
+			ResponseBody: response.Body,
+			SafeMessage:  classifyClientError(err),
+		}
+		for _, msg := range goodMsgs {
+			msg.SetError(apiErr)
+		}
 
-		newInvalid, failed, wrappedErr := handleResponseRules(response, ht.responseRules, goodMsgs, false) // Always metadata-safe
+		// Response rules and the returned error use the raw error; only the reported description is the category.
+		errorDetails := writeErrorDetails(apiErr.StatusCode, apiErr.ResponseBody)
+		newInvalid, failed, wrappedErr := categorizeByRuleType(findMatchingRule(response, ht.responseRules), goodMsgs, errorDetails)
 
 		// append with earlier invalids
 		invalid = append(invalid, newInvalid...)
@@ -566,7 +576,13 @@ func applyMatchedRule(res response, matchedRule *Rule, messages []*models.Messag
 	for _, msg := range messages {
 		msg.SetError(apiErr)
 	}
-	return categorizeByRuleType(matchedRule, messages, apiErr)
+	errorDetails := writeErrorDetails(apiErr.StatusCode, apiErr.SafeMessage)
+	return categorizeByRuleType(matchedRule, messages, errorDetails)
+}
+
+// writeErrorDetails builds the error text returned from Write, which logs and alerts depend on.
+func writeErrorDetails(status, details string) error {
+	return fmt.Errorf("response status: '%s' with error details: '%s'", status, details)
 }
 
 func handleResponseRules(response response, rules *ResponseRules, messages []*models.Message, safeMode bool) (invalid, failed []*models.Message, wrappedError error) {
@@ -600,9 +616,7 @@ func pickSafeMessage(response response, matchedRule *Rule, safeMode bool) string
 
 // categorizeByRuleType splits messages into invalid or failed based on the matched rule type,
 // and wraps the error details in the appropriate write error type for the router's retry logic.
-func categorizeByRuleType(matchedRule *Rule, messages []*models.Message, apiErr *models.ApiError) (invalid, failed []*models.Message, wrappedError error) {
-	errorDetails := fmt.Errorf("response status: '%s' with error details: '%s'", apiErr.StatusCode, apiErr.SafeMessage)
-
+func categorizeByRuleType(matchedRule *Rule, messages []*models.Message, errorDetails error) (invalid, failed []*models.Message, wrappedError error) {
 	if matchedRule != nil {
 		switch matchedRule.Type {
 		case ResponseRuleTypeInvalid:
